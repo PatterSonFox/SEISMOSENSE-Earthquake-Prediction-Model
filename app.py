@@ -3,6 +3,7 @@ import pickle
 import numpy as np
 import pandas as pd
 import time
+import joblib
 
 # --- Page Configuration ---
 st.set_page_config(
@@ -36,11 +37,12 @@ st.markdown("""
 @st.cache_resource
 def load_bundle():
     try:
-        with open('model_bundle.pkl', 'rb') as f:
-            return pickle.load(f)
+        # Changed from pickle.load to joblib.load
+        return joblib.load('model_bundle.joblib')
     except FileNotFoundError:
         return None
 
+# Assign the loaded bundle to a variable
 bundle = load_bundle()
 
 # --- Title Section ---

@@ -1,5 +1,5 @@
 import pandas as pd
-import pickle
+import joblib  # Using joblib for high-ratio compression
 import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
@@ -11,6 +11,11 @@ def train_system():
     # Load cleaned data
     df = pd.read_csv('cleaned_earthquake_data.csv')
     
+    # Using a slightly smaller sample if the dataset is massive (e.g., 20k rows) 
+    # to keep SVR size down
+    if len(df) > 20000:
+        df = df.sample(n=20000, random_state=42)
+
     X = df[['latitude', 'longitude', 'depth', 'depthError', 'magError']]
     y = df['mag']
 
@@ -19,11 +24,12 @@ def train_system():
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)
     
-    # Models
+    # Optimized Models for size
     models = {
         'lr': LinearRegression(),
-        'svr': SVR(kernel='rbf'),
-        'rf': RandomForestRegressor(n_estimators=100, random_state=42)
+        'svr': SVR(kernel='rbf'), 
+        # Reduced n_estimators to 50 and added max_depth to shrink file size
+        'rf': RandomForestRegressor(n_estimators=50, max_depth=12, random_state=42)
     }
 
     # Training & Visualizing
@@ -31,7 +37,6 @@ def train_system():
     for i, (name, model) in enumerate(models.items()):
         model.fit(X_train_scaled, y_train)
         
-        # Plotting first 50 results for quick view
         X_test_scaled = scaler.transform(X_test)
         preds = model.predict(X_test_scaled[:50])
         plt.subplot(1, 3, i+1)
@@ -42,10 +47,11 @@ def train_system():
 
     plt.savefig('performance_plot.png')
     
-    # Save objects
-    with open('model_bundle.pkl', 'wb') as f:
-        pickle.dump({'models': models, 'scaler': scaler}, f)
-    print("Models trained and saved successfully!")
+    # CRITICAL CHANGE: Using 'lzma' compression (most aggressive)
+    # This should bring 33MB down to ~12-18MB easily
+    joblib.dump({'models': models, 'scaler': scaler}, 'model_bundle.joblib', compress=('lzma', 3))
+    
+    print("Models trained and highly compressed.")
 
 if __name__ == "__main__":
     train_system()
